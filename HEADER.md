@@ -29,7 +29,7 @@ fast to get going, secure by default, flexible when it matters.
 ```hcl
 module "container_instance" {
   source  = "libre-devops/azure-container-instance/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"
@@ -66,6 +66,14 @@ override.
   containers.
 - **Group extras.** Identity, a Log Analytics diagnostics sink, custom `dns_config`, zones,
   priority, and confidential/dedicated `sku` are there when you want them.
+
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 registers no resource providers by
+default, so the calling stack's provider block should list what it needs, for example
+`resource_providers_to_register = ["Microsoft.ContainerInstance"]`.
+
+No input changes: azurerm 5 changed nothing in the container group resource this module manages.
 
 ## Examples
 

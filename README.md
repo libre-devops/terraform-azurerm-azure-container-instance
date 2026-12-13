@@ -29,7 +29,7 @@ fast to get going, secure by default, flexible when it matters.
 ```hcl
 module "container_instance" {
   source  = "libre-devops/azure-container-instance/azurerm"
-  version = "~> 4.0"
+  version = "~> 5.0"
 
   resource_group_id = module.rg.ids["rg-ldo-uks-dev-001"]
   location          = "uksouth"
@@ -67,6 +67,14 @@ override.
 - **Group extras.** Identity, a Log Analytics diagnostics sink, custom `dns_config`, zones,
   priority, and confidential/dedicated `sku` are there when you want them.
 
+## Upgrading from 4.x
+
+This release needs azurerm `>= 5.0.0, < 6.0.0`. azurerm 5 registers no resource providers by
+default, so the calling stack's provider block should list what it needs, for example
+`resource_providers_to_register = ["Microsoft.ContainerInstance"]`.
+
+No input changes: azurerm 5 changed nothing in the container group resource this module manages.
+
 ## Examples
 
 - [`examples/minimal`](./examples/minimal) - one public nginx group, applied, curled, and
@@ -79,15 +87,15 @@ override.
 ## Requirements
 
 | Name | Version |
-|------|---------|
-| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.9.0, < 2.0.0 |
-| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 4.0.0, < 5.0.0 |
+| ---- | ------- |
+| <a name="requirement_terraform"></a> [terraform](#requirement\_terraform) | >= 1.17.0, < 2.0.0 |
+| <a name="requirement_azurerm"></a> [azurerm](#requirement\_azurerm) | >= 5.0.0, < 6.0.0 |
 
 ## Providers
 
 | Name | Version |
-|------|---------|
-| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 4.80.0 |
+| ---- | ------- |
+| <a name="provider_azurerm"></a> [azurerm](#provider\_azurerm) | 5.16.0 |
 
 ## Modules
 
@@ -96,13 +104,13 @@ No modules.
 ## Resources
 
 | Name | Type |
-|------|------|
+| ---- | ---- |
 | [azurerm_container_group.this](https://registry.terraform.io/providers/hashicorp/azurerm/latest/docs/resources/container_group) | resource |
 
 ## Inputs
 
 | Name | Description | Type | Default | Required |
-|------|-------------|------|---------|:--------:|
+| ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_container_groups"></a> [container\_groups](#input\_container\_groups) | Azure container groups (container instances) keyed by name. Fast to get going: an entry with<br/>an os\_type and one container (name, image, cpu, memory) runs, with a public IP and a DNS<br/>label. Flexible when it matters: multiple containers per group, init containers, probes,<br/>volumes, private-registry credentials, identity, and VNet placement.<br/><br/>NETWORKING: ip\_address\_type defaults to Public with a dns\_name\_label so the group gets a<br/>stable FQDN; set ip\_address\_type = "Private" with subnet\_ids for a VNet-integrated group (no<br/>public IP), or "None" for no inbound. restart\_policy defaults to Always.<br/><br/>SECRETS: use secure\_environment\_variables (not environment\_variables) for anything sensitive,<br/>and image\_registry\_credential to pull from a private registry (by username/password or a<br/>user-assigned identity). | <pre>map(object({<br/>    os_type                     = optional(string, "Linux")<br/>    ip_address_type             = optional(string, "Public")<br/>    dns_name_label              = optional(string)<br/>    dns_name_label_reuse_policy = optional(string)<br/>    restart_policy              = optional(string, "Always")<br/>    sku                         = optional(string)<br/>    priority                    = optional(string)<br/>    subnet_ids                  = optional(list(string))<br/>    zones                       = optional(list(string))<br/><br/>    key_vault_key_id                    = optional(string)<br/>    key_vault_user_assigned_identity_id = optional(string)<br/><br/>    identity = optional(object({<br/>      type         = string<br/>      identity_ids = optional(list(string))<br/>    }))<br/><br/>    image_registry_credentials = optional(list(object({<br/>      server                    = string<br/>      username                  = optional(string)<br/>      password                  = optional(string)<br/>      user_assigned_identity_id = optional(string)<br/>    })), [])<br/><br/>    dns_config = optional(object({<br/>      nameservers    = list(string)<br/>      search_domains = optional(list(string))<br/>      options        = optional(list(string))<br/>    }))<br/><br/>    diagnostics_log_analytics = optional(object({<br/>      workspace_id  = string<br/>      workspace_key = string<br/>      log_type      = optional(string)<br/>      metadata      = optional(map(string))<br/>    }))<br/><br/>    containers = list(object({<br/>      name                         = string<br/>      image                        = string<br/>      cpu                          = number<br/>      memory                       = number<br/>      cpu_limit                    = optional(number)<br/>      memory_limit                 = optional(number)<br/>      commands                     = optional(list(string))<br/>      environment_variables        = optional(map(string))<br/>      secure_environment_variables = optional(map(string))<br/><br/>      ports = optional(list(object({<br/>        port     = number<br/>        protocol = optional(string, "TCP")<br/>      })), [])<br/><br/>      liveness_probe = optional(object({<br/>        exec                  = optional(list(string))<br/>        initial_delay_seconds = optional(number)<br/>        period_seconds        = optional(number)<br/>        failure_threshold     = optional(number)<br/>        success_threshold     = optional(number)<br/>        timeout_seconds       = optional(number)<br/>        http_get = optional(object({<br/>          path         = optional(string)<br/>          port         = optional(number)<br/>          scheme       = optional(string)<br/>          http_headers = optional(map(string))<br/>        }))<br/>      }))<br/><br/>      readiness_probe = optional(object({<br/>        exec                  = optional(list(string))<br/>        initial_delay_seconds = optional(number)<br/>        period_seconds        = optional(number)<br/>        failure_threshold     = optional(number)<br/>        success_threshold     = optional(number)<br/>        timeout_seconds       = optional(number)<br/>        http_get = optional(object({<br/>          path         = optional(string)<br/>          port         = optional(number)<br/>          scheme       = optional(string)<br/>          http_headers = optional(map(string))<br/>        }))<br/>      }))<br/><br/>      security = optional(object({<br/>        privilege_enabled = bool<br/>      }))<br/><br/>      volumes = optional(list(object({<br/>        name                 = string<br/>        mount_path           = string<br/>        read_only            = optional(bool)<br/>        empty_dir            = optional(bool)<br/>        share_name           = optional(string)<br/>        storage_account_name = optional(string)<br/>        storage_account_key  = optional(string)<br/>        secret               = optional(map(string))<br/>        git_repo = optional(object({<br/>          url       = string<br/>          directory = optional(string)<br/>          revision  = optional(string)<br/>        }))<br/>      })), [])<br/>    }))<br/><br/>    init_containers = optional(list(object({<br/>      name                         = string<br/>      image                        = string<br/>      commands                     = optional(list(string))<br/>      environment_variables        = optional(map(string))<br/>      secure_environment_variables = optional(map(string))<br/>      security = optional(object({<br/>        privilege_enabled = bool<br/>      }))<br/>      volumes = optional(list(object({<br/>        name                 = string<br/>        mount_path           = string<br/>        read_only            = optional(bool)<br/>        empty_dir            = optional(bool)<br/>        share_name           = optional(string)<br/>        storage_account_name = optional(string)<br/>        storage_account_key  = optional(string)<br/>        secret               = optional(map(string))<br/>        git_repo = optional(object({<br/>          url       = string<br/>          directory = optional(string)<br/>          revision  = optional(string)<br/>        }))<br/>      })), [])<br/>    })), [])<br/><br/>    tags = optional(map(string))<br/>  }))</pre> | `{}` | no |
 | <a name="input_location"></a> [location](#input\_location) | Azure region for all container groups in this module. | `string` | n/a | yes |
 | <a name="input_resource_group_id"></a> [resource\_group\_id](#input\_resource\_group\_id) | Id of the resource group the container groups live in; the module parses the name from it. | `string` | n/a | yes |
@@ -111,7 +119,7 @@ No modules.
 ## Outputs
 
 | Name | Description |
-|------|-------------|
+| ---- | ----------- |
 | <a name="output_container_group_ids"></a> [container\_group\_ids](#output\_container\_group\_ids) | Map of group name to id. |
 | <a name="output_container_group_ids_zipmap"></a> [container\_group\_ids\_zipmap](#output\_container\_group\_ids\_zipmap) | Map of group name to { name, id } for easy composition. |
 | <a name="output_container_groups"></a> [container\_groups](#output\_container\_groups) | Map of group name to the full container group object. Sensitive as a whole because it carries secure environment variables and volume secrets; the ids, IPs, and FQDNs alongside stay plain for composition. |
