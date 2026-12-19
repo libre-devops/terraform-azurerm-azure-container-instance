@@ -64,8 +64,35 @@ override.
   probes (exec or http_get), volumes (Azure Files, empty_dir, git_repo, or secret), commands,
   and per-container `security` (privileged) are all exposed, on both containers and init
   containers.
-- **Group extras.** Identity, a Log Analytics diagnostics sink, custom `dns_config`, zones,
-  priority, and confidential/dedicated `sku` are there when you want them.
+- **A system identity by default.** Every group gets a system-assigned managed identity unless
+  `identity` is set: `{ type = "None" }` for none, or `UserAssigned` and
+  `"SystemAssigned, UserAssigned"` with `identity_ids`. `identity_principal_ids` maps each group to
+  its system-assigned principal id. A Windows container in a virtual network cannot reach the
+  managed identity endpoint, so it cannot get a token with that identity.
+- **Group extras.** A Log Analytics diagnostics sink, custom `dns_config`, zones, priority, and
+  confidential/dedicated `sku` are there when you want them.
+
+## Upgrading from 5.0.x to 5.1.0
+
+**System-assigned identity.** Every container group now gets a system-assigned managed identity
+unless `identity` is set. An existing group that had no identity gets an in-place update that adds
+one on the next apply; the group is not replaced. azurerm sends the whole group back to Azure to
+add an identity, as Azure's container group update call cannot change one. To keep a group without
+an identity, set `identity = { type = "None" }` on it:
+
+```hcl
+container_groups = {
+  "aci-ldo-uks-prd-001" = {
+    identity = { type = "None" }
+    # ...
+  }
+}
+```
+
+A group that already sets `identity` plans as it did on 5.0.x. 5.1.0 also checks at plan time what
+the provider or Azure refused at apply: `identity.type` must be `None`, `SystemAssigned`,
+`UserAssigned` or `"SystemAssigned, UserAssigned"`, and `identity_ids` is required for a
+`UserAssigned` type and not allowed for the others.
 
 ## Upgrading from 4.x
 

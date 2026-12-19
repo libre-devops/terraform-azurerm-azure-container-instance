@@ -62,8 +62,6 @@ module "container_instance" {
     (local.aci_name) = {
       dns_name_label = local.dns_label
 
-      identity = { type = "SystemAssigned" }
-
       init_containers = [
         {
           name     = "seed"

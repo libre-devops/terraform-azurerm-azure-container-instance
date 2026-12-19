@@ -12,6 +12,9 @@ variable "container_groups" {
     SECRETS: use secure_environment_variables (not environment_variables) for anything sensitive,
     and image_registry_credential to pull from a private registry (by username/password or a
     user-assigned identity).
+
+    IDENTITY: unset means SystemAssigned; { type = "None" } leaves the group with no identity;
+    UserAssigned and "SystemAssigned, UserAssigned" take identity_ids.
   DESC
   type = map(object({
     os_type                     = optional(string, "Linux")
@@ -27,6 +30,7 @@ variable "container_groups" {
     key_vault_key_id                    = optional(string)
     key_vault_user_assigned_identity_id = optional(string)
 
+    # Identity. Unset means SystemAssigned; type "None" means no identity.
     identity = optional(object({
       type         = string
       identity_ids = optional(list(string))
@@ -167,6 +171,23 @@ variable "container_groups" {
   validation {
     condition     = alltrue([for g in values(var.container_groups) : length(g.containers) > 0])
     error_message = "Each container group needs at least one container."
+  }
+
+  validation {
+    condition = alltrue([
+      for g in values(var.container_groups) :
+      g.identity == null || contains(["None", "SystemAssigned", "UserAssigned", "SystemAssigned, UserAssigned"], try(g.identity.type, ""))
+    ])
+    error_message = "identity.type must be None, SystemAssigned, UserAssigned or \"SystemAssigned, UserAssigned\" (leave identity unset for SystemAssigned)."
+  }
+
+  validation {
+    condition = alltrue([
+      for g in values(var.container_groups) : g.identity == null ? true : (
+        strcontains(try(g.identity.type, ""), "UserAssigned") ? length(coalesce(try(g.identity.identity_ids, null), [])) > 0 : length(coalesce(try(g.identity.identity_ids, null), [])) == 0
+      )
+    ])
+    error_message = "identity_ids is required for a UserAssigned identity type and not allowed for None or SystemAssigned."
   }
 }
 

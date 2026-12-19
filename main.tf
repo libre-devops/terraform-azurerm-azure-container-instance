@@ -1,5 +1,13 @@
 locals {
   rg = provider::azurerm::parse_resource_id(var.resource_group_id)
+
+  # System-assigned unless the caller says otherwise: identity = { type = "None" } opts out.
+  identities = {
+    for k, g in var.container_groups : k => (
+      g.identity == null ? { type = "SystemAssigned", identity_ids = tolist(null) } :
+      g.identity.type == "None" ? null : g.identity
+    )
+  }
 }
 
 resource "azurerm_container_group" "this" {
@@ -23,7 +31,7 @@ resource "azurerm_container_group" "this" {
   key_vault_user_assigned_identity_id = each.value.key_vault_user_assigned_identity_id
 
   dynamic "identity" {
-    for_each = each.value.identity != null ? [each.value.identity] : []
+    for_each = local.identities[each.key] == null ? [] : [local.identities[each.key]]
 
     content {
       type         = identity.value.type
